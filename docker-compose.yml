@@ -1,0 +1,113 @@
+services:
+  app-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-querylens}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-querylens_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-querylens_app}
+    volumes:
+      - querylens_app_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-querylens} -d ${POSTGRES_DB:-querylens_app}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  sample-monitored-db:
+    image: postgres:16-alpine
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries=pg_stat_statements"
+      - "-c"
+      - "pg_stat_statements.track=all"
+    environment:
+      POSTGRES_USER: ${SAMPLE_DB_USER:-ecommerce}
+      POSTGRES_PASSWORD: ${SAMPLE_DB_PASSWORD:-ecommerce_dev_password}
+      POSTGRES_DB: ${SAMPLE_DB_NAME:-ecommerce}
+    ports:
+      - "5433:5432"
+    volumes:
+      - querylens_sample_pg:/var/lib/postgresql/data
+      - ./docker/postgres/init-sample-db.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SAMPLE_DB_USER:-ecommerce} -d ${SAMPLE_DB_NAME:-ecommerce}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-querylens}:${POSTGRES_PASSWORD:-querylens_dev_password}@app-db:5432/${POSTGRES_DB:-querylens_app}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-local-jwt-secret-change-before-production-0001}
+      ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?Set ENCRYPTION_KEYS in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      SSRF_ALLOW_PRIVATE_NETWORKS: ${SSRF_ALLOW_PRIVATE_NETWORKS:-true}
+    ports:
+      - "8000:8000"
+    volumes:
+      - querylens_reports:/app/reports_storage
+    depends_on:
+      app-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  celery-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: celery -A app.workers.celery_app:celery_app worker -B --loglevel=info
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-querylens}:${POSTGRES_PASSWORD:-querylens_dev_password}@app-db:5432/${POSTGRES_DB:-querylens_app}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-local-jwt-secret-change-before-production-0001}
+      ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?Set ENCRYPTION_KEYS in .env}
+      SSRF_ALLOW_PRIVATE_NETWORKS: ${SSRF_ALLOW_PRIVATE_NETWORKS:-true}
+    depends_on:
+      app-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: ./frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  querylens_app_pg:
+  querylens_sample_pg:
+  querylens_reports:
