@@ -87,6 +87,20 @@ See [docs/architecture.md](docs/architecture.md) and [docs/database-schema.md](d
 
 Refer to [docs/development-guide.md](docs/development-guide.md) for running backend, Celery workers, and Vite frontend locally without Docker.
 
+### Environment Variables
+
+Copy `.env.example` to `.env` before starting the stack. The main variables are:
+
+| Variable | Description |
+|---|---|
+| `DATABASE_URL` | Application PostgreSQL connection URL |
+| `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` | Redis URLs for the Celery worker |
+| `JWT_SECRET_KEY` | Signing key for access and refresh tokens |
+| `ENCRYPTION_KEYS` | Fernet key(s) used to encrypt monitored database passwords |
+| `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API |
+| `SSRF_ALLOW_PRIVATE_NETWORKS` | Set to `false` in production to block private target hosts |
+| `VITE_API_BASE_URL` | API base URL used by the frontend build |
+
 ## PostgreSQL Monitoring & `pg_stat_statements` Setup
 
 Refer to [docs/monitoring-setup.md](docs/monitoring-setup.md) and [`scripts/setup-monitoring-role.sql`](scripts/setup-monitoring-role.sql) for least-privilege monitoring role setup and `pg_stat_statements` configuration.
