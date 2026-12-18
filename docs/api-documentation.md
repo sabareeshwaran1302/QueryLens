@@ -45,3 +45,13 @@ Pass `X-Workspace-Id` header to scope requests to a specific workspace (defaults
 - `GET /api/v1/alerts/events`, `POST /api/v1/alerts/events/{id}/resolve`
 - `GET /api/v1/reports`, `POST /api/v1/reports`, `GET /api/v1/reports/{id}/download`
 - `GET /api/v1/audit-logs` — Workspace security audit trail.
+
+## Health Check
+- `GET /health` — Liveness check that returns the API status. This route is not versioned and does not require authentication.
+
+## Authentication Header
+Send the access token on protected routes:
+
+```bash
+curl -H "Authorization: Bearer <access_token>"   http://localhost:8000/api/v1/workspaces
+```
