@@ -24,3 +24,11 @@ QueryLens connects to external PostgreSQL instances and handles sensitive operat
 - **SSRF Validation**: `validate_target_host()` resolves hostnames before connecting and rejects cloud metadata (`169.254.169.254/32`), link-local, multicast, and CGNAT ranges. Set `SSRF_ALLOW_PRIVATE_NETWORKS=false` in production to block private RFC1918 and loopback addresses.
 - **SSL Modes**: Per-connection `sslmode` (`prefer`, `require`, `verify-ca`, `verify-full`, etc.) is forwarded directly to `psycopg`.
 - **Rate Limiting**: Auth endpoints (`/auth/login`, `/auth/register`, `/auth/refresh`) and API routes enforce sliding-window rate limits backed by Redis (with in-memory fallback).
+
+## 5. Production Checklist
+- Set `ENVIRONMENT=production` so startup rejects placeholder secrets.
+- Replace `JWT_SECRET_KEY` and `ENCRYPTION_KEYS` with generated values and keep them out of version control.
+- Set `SSRF_ALLOW_PRIVATE_NETWORKS=false` unless QueryLens must reach private networks.
+- Restrict `CORS_ORIGINS` to trusted frontend origins.
+- Enable authentication on PostgreSQL and Redis and use TLS (`sslmode=require` or stricter) for monitored connections.
+- Review `audit_logs` for workspace and connection changes.
