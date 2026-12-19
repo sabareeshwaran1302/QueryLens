@@ -20,6 +20,8 @@ cd backend
 celery -A app.workers.celery_app:celery_app worker -B --loglevel=info
 ```
 
+Without Redis running, the API still works and snapshots are created when the dashboard is refreshed. The Celery worker is required for scheduled polling and alert evaluation.
+
 ## Local Frontend Setup
 
 ```bash
