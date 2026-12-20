@@ -38,3 +38,15 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO querylens_monitor;
 - **PostgreSQL 13+**: Reads `total_exec_time`, `mean_exec_time`, `min_exec_time`, `max_exec_time`, `stddev_exec_time`, and `pg_stat_statements_info.stats_reset`.
 - **PostgreSQL 12**: Automatically falls back to `total_time`, `mean_time`, `min_time`, `max_time`, and `stddev_time` by inspecting `information_schema.columns`.
 - **Missing Extension**: If `pg_stat_statements` is absent, dashboards and connection metrics continue working while Query Performance displays an actionable setup notice.
+
+## 4. Verify the Setup
+
+Run these checks as the monitoring role to confirm that QueryLens will see full query details:
+
+```sql
+SHOW shared_preload_libraries;
+SELECT count(*) FROM pg_stat_statements;
+SELECT query FROM pg_stat_activity WHERE state = 'active' LIMIT 5;
+```
+
+The first query must include `pg_stat_statements`. The second must succeed without a permission error. The third must show real query text instead of `<insufficient privilege>`.
